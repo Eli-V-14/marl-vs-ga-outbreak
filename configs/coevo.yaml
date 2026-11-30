@@ -1,0 +1,62 @@
+# Main experiment: hive DQN co-evolving against a GA population of humans.
+name: coevo
+mode: coevo
+seed: 0
+
+env:
+  action_repeat: 4
+  zombie_vision: 8.0
+  zombie_hearing: 1.0
+  hive_memory_decay: 0.95
+  noise_decay: 0.8
+  # ablations
+  full_observability: false
+  hive_memory: true
+  zombies_hear_shouts: true
+  human_comm: true
+  # reward: r_i = alpha*own + beta*assists + (1-alpha)*team/n_zombies + shaping
+  alpha: 0.5
+  beta: 0.25
+  assist_radius: 3.0
+  shaping_coef: 0.5        # potential-based (Ng et al. 1999); set 0 to disable
+  gamma: 0.99
+  sim:
+    map_w: 60
+    map_h: 40
+    n_buildings: 8
+    n_humans: 20
+    n_zombies: 3
+    human_speed: 0.25
+    zombie_speed: 0.20
+    max_steps: 1000
+
+dqn:
+  lr: 0.00025
+  gamma: 0.99
+  batch_size: 32
+  buffer_size: 20000
+  learning_starts: 1000
+  train_freq: 4
+  width: 32
+  target_update: 1000
+  eps_start: 1.0
+  eps_end: 0.05
+  eps_decay: 30000
+  phase_eps: 0.3
+  buffer_keep: 0.25
+
+ga:
+  pop_size: 40
+  elite: 2
+  tournament: 3
+  mutation_rate: 0.2
+  mutation_sigma: 0.1
+  episodes_per_eval: 3
+
+schedule:
+  phases: 20
+  zombie_decisions: 10000   # N
+  ga_generations: 5         # M
+  eval_eps: 0.05
+  hof_episodes: 4
+  reel: true
