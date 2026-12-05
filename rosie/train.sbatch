@@ -11,6 +11,7 @@
 # NOTE: the log folder runs/slurm must exist BEFORE sbatch (SLURM opens the log file first).
 #SBATCH --job-name=outbreak
 #SBATCH --partition=dgx
+#SBATCH --exclude=dh-dgx1-2       # its GPU fails on first use (driver 525, CUDA "devices busy or unavailable")
 #SBATCH --gpus=1
 #SBATCH --cpus-per-gpu=8
 #SBATCH --mem=32G
@@ -39,7 +40,9 @@ echo "host $(hostname)  job ${SLURM_JOB_ID:-local}  config $CONFIG  seed $SEED  
 nvidia-smi --query-gpu=name,memory.total --format=csv || true
 python -c "import numpy, torch, yaml, pandas, scipy, matplotlib; \
 print('python ok, torch', torch.__version__, 'cuda', torch.cuda.is_available()); \
-assert torch.cuda.is_available(), 'no GPU visible: wrong partition or CPU-only torch'"
+assert torch.cuda.is_available(), 'no GPU visible: wrong partition or CPU-only torch'; \
+x = torch.ones(256, 256, device='cuda'); print('GPU allocation ok', float((x @ x).sum()))"
+# (is_available() alone is not enough: dh-dgx1-2 passed it, then failed on the first allocation)
 
 python -m scripts.train --config "$CONFIG" --set seed="$SEED" --out "runs/${NAME}_s${SEED}" "$@"
 echo "finished $(date)"
