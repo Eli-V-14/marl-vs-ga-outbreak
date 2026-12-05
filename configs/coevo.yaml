@@ -25,7 +25,7 @@ env:
     map_h: 40
     n_buildings: 8
     n_humans: 20
-    n_zombies: 3
+    zombie_ratio: 1.6      # starting horde = 1.6 x n_humans (32 for 20 humans); overrides n_zombies
     human_speed: 0.25
     zombie_speed: 0.20
     max_steps: 1000
@@ -36,12 +36,14 @@ dqn:
   batch_size: 32
   buffer_size: 20000
   learning_starts: 1000
-  train_freq: 4
+  train_freq: 2            # gradient step every 2 decisions
   width: 32
   target_update: 1000
   eps_start: 1.0
   eps_end: 0.05
-  eps_decay: 30000
+  eps_decay: 5000          # per phase: must be < schedule.zombie_decisions so eps reaches eps_end
+  explore_repeat: 4        # exploratory moves are held for 4 decisions (sticky exploration)
+  guide_prob: 0.5          # half of exploration runs follow the scripted GreedyHive (guided)
   phase_eps: 0.3
   buffer_keep: 0.25
 

@@ -23,6 +23,10 @@ DEFAULTS = {
         "ga_generations": 5,       # M: GA generations per human phase
         "eval_eps": 0.05,          # zombie exploration while humans evolve / during evaluation
         "hof_episodes": 4,         # episodes per hall-of-fame matchup
+        "hof_window": 0,           # 0 = play every saved population; k = phase 0 + the k newest
+        "progress_opponents": ["flee_straight", "huddlers", "loners", "town_criers"],  # fixed check
+        "progress_episodes": 3,    # episodes per progress opponent per phase (0 = off)
+        "figures": True,           # redraw figures/ after every phase
         "reel": True,              # record one replay per phase for the evolution reel
     },
 }

@@ -61,3 +61,10 @@ def test_renderer_draws_headless():
         world.step(scripted_actions(world))
         renderer.draw(world, "test")
     renderer.close()
+
+def test_scripted_human_cannot_see_zombie_through_wall():
+    world = make_world([[10.5, 10.5], [14.5, 10.5]], zombie=[False, True])
+    world.walkable[:, 12] = False                 # wall column between them
+    assert np.allclose(flee_humans(world)[0], 0.0)
+    world.walkable[:, 12] = True                  # wall removed: the human flees
+    assert flee_humans(world)[0, 0] < 0

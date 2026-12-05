@@ -90,3 +90,26 @@ def test_held_out_suite_builds():
         c.reset(w)
         dirs, shouts = c.act(w)
         assert dirs.shape == w.pos.shape, name
+
+
+def test_humans_do_not_flock_through_walls():
+    w = open_world(2, 1)
+    w.pos[:3] = [[10.5, 10.5], [14.5, 10.5], [40.5, 30.5]]
+    g = encode(cohesion=2.0, flee=0, separation=0, alignment=0, wall_avoid=0, wander=0,
+               memory_weight=0, vision=8, shout_prob=0)
+    brain = GenomeHumans(np.tile(g, (2, 1)))
+    brain.reset(w)
+    dirs, _ = brain.act(w)
+    assert dirs[0, 0] > 0                          # sees the other human: drawn toward it
+    w.walkable[:, 12] = False                      # wall between them
+    brain.reset(w)
+    dirs, _ = brain.act(w)
+    assert np.allclose(dirs[0], 0.0)               # can't see it: no pull
+
+
+def test_zombie_ratio_sets_horde_size():
+    from outbreak.sim import Config
+    c = Config(n_humans=20, zombie_ratio=1.75)
+    assert c.n_zombies == 35
+    w = World(c).reset(0)
+    assert w.is_zombie.sum() == 35 and (~w.is_zombie).sum() == 20

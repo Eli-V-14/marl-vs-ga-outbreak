@@ -14,6 +14,9 @@ longer match the gene count, which is intended (compare versions as separate exp
 
 Memory & communication
 ----------------------
+Humans only see through line of sight (walls block sight of zombies AND of other humans); shouts
+are sound and do carry through walls.
+
 Each human keeps, for every zombie it knows about, the last place it saw it (`mem_pos`) and a
 confidence (`mem_conf`) that decays with the human's own half-life. Humans steer away from
 remembered zombies they can't currently see. A human may shout when it sees a zombie (shout_prob),
@@ -169,15 +172,16 @@ class GenomeHumans:
             w = np.where(sees | (conf < MEMORY_FORGET), 0.0, conf / (1.0 + mdist / 4.0))
             mem = (w[:, :, None] * _unit(mdiff)).sum(axis=1)
 
-        # boids among humans (radius only, no line of sight: cheap and they can hear each other)
+        # boids among humans: only neighbours a human can SEE (radius + line of sight; walls block)
         hd = ph[None, :, :] - ph[:, None, :]                             # (H, H, 2) i -> j
         hdist = np.linalg.norm(hd, axis=2)
         np.fill_diagonal(hdist, np.inf)
-        nb = hdist <= np.minimum(vis, NEIGHBOR_RADIUS_CAP)[:, None]
+        seen_h = pairwise_visible(world.walkable, ph, ph, np.minimum(vis, NEIGHBOR_RADIUS_CAP))
+        nb = seen_h & np.isfinite(hdist)                                 # visible, not self
         cnt = nb.sum(axis=1, keepdims=True)
         centroid = np.where(cnt > 0, (nb[:, :, None] * ph[None]).sum(1) / np.maximum(cnt, 1), ph)
         coh = _unit(centroid - ph)
-        close = hdist < SEPARATION_DIST
+        close = nb & (hdist < SEPARATION_DIST)                           # vision >= 3 > 1.5, so subset of nb
         sep = -(close[:, :, None] * _unit(hd) / np.maximum(hdist, 0.1)[:, :, None]).sum(axis=1)
         ali = np.where(cnt > 0, (nb[:, :, None] * self.prev_dir[h][None]).sum(1) / np.maximum(cnt, 1), 0.0)
 

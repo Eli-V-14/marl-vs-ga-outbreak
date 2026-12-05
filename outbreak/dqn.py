@@ -16,7 +16,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from outbreak.env import N_ACTIONS
+from outbreak.env import N_ACTIONS, GreedyHive
 
 
 @dataclass
@@ -33,6 +33,9 @@ class DQNConfig:
     eps_start: float = 1.0
     eps_end: float = 0.05
     eps_decay: int = 30_000         # decisions to anneal eps_start -> eps_end
+    # training-time exploration (evaluation always uses plain eps-greedy, see act())
+    explore_repeat: int = 4         # an exploratory move is held for this many decisions
+    guide_prob: float = 0.5         # chance an exploration run follows the scripted GreedyHive
     # co-evolution: at each new zombie phase
     phase_eps: float = 0.3          # partially reset exploration to this
     buffer_keep: float = 0.25       # keep only this fraction of the newest replay data
@@ -153,6 +156,7 @@ class HiveDQN:
         self.updates = 0
         self.eps_offset = 0         # decision count at which the current eps schedule started
         self.eps_from = self.cfg.eps_start
+        self.last_train = {}        # {"loss", "q_mean"} averaged over the last train() call
 
     # ---------- acting ----------
 
@@ -169,19 +173,59 @@ class HiveDQN:
         cells = torch.as_tensor(state.cells, device=self.device, dtype=torch.long)
         return qmap[:, cells[:, 0], cells[:, 1]].T.cpu().numpy()
 
-    def act(self, state, eps=None):
+    def act(self, state, eps=None, rng=None):
+        """Plain eps-greedy. rng: generator for the random part (default: the training generator)."""
         k = len(state.ids)
         if k == 0:
             return np.zeros(0, dtype=int)
+        rng = self.rng if rng is None else rng
         eps = self.epsilon() if eps is None else eps
         greedy = self.q_values(state).argmax(axis=1)
-        explore = self.rng.random(k) < eps
-        greedy[explore] = self.rng.integers(0, N_ACTIONS, size=explore.sum())
+        explore = rng.random(k) < eps
+        greedy[explore] = rng.integers(0, N_ACTIONS, size=explore.sum())
         return greedy
 
-    def policy(self, eps=0.0):
-        """A zombie_policy(state, env) callable for evaluation / GA phases."""
-        return lambda state, env: self.act(state, eps)
+    def policy(self, eps=0.0, seed=0):
+        """A zombie_policy(state, env) callable for evaluation / GA phases. It has its own random
+        generator, so playing evaluation episodes never shifts the training exploration stream."""
+        rng = np.random.default_rng(seed)
+        return lambda state, env: self.act(state, eps, rng)
+
+    def _new_episode_exploration(self):
+        self._runs = {}             # zombie id -> [mode ("random"|"guide"), action, decisions left]
+        self._guide = GreedyHive(seed=int(self.rng.integers(2**31)))
+
+    def explore_act(self, state, env):
+        """Training-time actions. Each zombie acts greedily unless it is on an exploration run.
+        A run lasts explore_repeat decisions and either holds one random direction (sticky
+        exploration: zombies travel instead of jittering in place) or follows the scripted
+        GreedyHive (guided exploration: puts real infections into the replay buffer early).
+        Runs start with probability p chosen so the long-run fraction of exploring decisions
+        still equals epsilon: f = pL / (1 + p(L-1))  =>  p = eps / (L - (L-1) eps)."""
+        c = self.cfg
+        k = len(state.ids)
+        if k == 0:
+            return np.zeros(0, dtype=int)
+        acts = self.q_values(state).argmax(axis=1)
+        eps, L = self.epsilon(), max(int(c.explore_repeat), 1)
+        p = eps / (L - (L - 1) * eps)
+        guide = None
+        for j, i in enumerate(state.ids):
+            run = self._runs.get(i)
+            if run is None or run[2] <= 0:
+                if self.rng.random() >= p:                    # no run: greedy action
+                    self._runs.pop(i, None)
+                    continue
+                mode = "guide" if self.rng.random() < c.guide_prob else "random"
+                run = self._runs[i] = [mode, int(self.rng.integers(1, N_ACTIONS)), L]   # 1..8: never "stay"
+            if run[0] == "guide":
+                if guide is None:
+                    guide = self._guide(state, env)           # one call covers every zombie
+                acts[j] = guide[j]
+            else:
+                acts[j] = run[1]
+            run[2] -= 1
+        return acts
 
     # ---------- learning ----------
 
@@ -205,12 +249,10 @@ class HiveDQN:
         rew = torch.as_tensor(b["rewards"], device=dev)[bi, ai]
         done = torch.as_tensor(b["done"], device=dev).float()[bi]
 
-        B = board.shape[0]
-        qmaps = self.q(torch.cat([board, nboard], 0))                  # one pass for both
-        q = qmaps[:B][bi, :, cells[:, 0], cells[:, 1]]                 # (M, A)
+        q = self.q(board)[bi, :, cells[:, 0], cells[:, 1]]             # (M, A)
         q = q.gather(1, acts[:, None])[:, 0]
-        with torch.no_grad():
-            nq_online = qmaps[B:].detach()[bi, :, ncells[:, 0], ncells[:, 1]]
+        with torch.no_grad():                                          # targets: no gradient needed
+            nq_online = self.q(nboard)[bi, :, ncells[:, 0], ncells[:, 1]]
             a_star = nq_online.argmax(dim=1, keepdim=True)
             nq_target = self.target(nboard)[bi, :, ncells[:, 0], ncells[:, 1]].gather(1, a_star)[:, 0]
             target = rew + c.gamma * (1.0 - done) * nq_target
@@ -240,7 +282,8 @@ class HiveDQN:
                 state = env.reset(next(seeds))
                 slot = self.buffer.add_board(state.board)
                 ep_ret = 0.0
-            actions = self.act(state)
+                self._new_episode_exploration()
+            actions = self.explore_act(state, env)
             nstate, r, term, trunc, _ = env.step(actions)
             self.buffer.set_transitions(slot, state.cells, actions, r, env.cells_of(state.ids), term)
             slot = self.buffer.add_board(nstate.board)
@@ -265,6 +308,9 @@ class HiveDQN:
                     for k in ("infection_rate", "flank_rate", "zombie_spread", "return", "steps"):
                         logger.scalar(f"zombie/{k}", summ[k], self.decisions)
                 state = None
+        if losses:      # summary of this call, for the per-phase stats table
+            l, qm = np.mean(losses, axis=0)
+            self.last_train = {"loss": float(l), "q_mean": float(qm)}
         return episodes
 
     # ---------- checkpoints ----------

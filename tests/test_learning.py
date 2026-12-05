@@ -89,7 +89,10 @@ def test_config_base_and_overrides():
     assert cfg["mode"] == "baseline" and cfg["env"]["alpha"] == 0.25
     assert cfg["dqn"]["buffer_size"] == 20000          # inherited from coevo.yaml
     env_cfg, dqn_cfg, ga_cfg = build(cfg)
-    assert env_cfg.sim.n_humans == 20 and dqn_cfg.train_freq == 4
+    assert env_cfg.sim.n_humans == 20 and env_cfg.sim.n_zombies == 32 and dqn_cfg.train_freq == 2
+    # the ROSIE configs layer on top of coevo.yaml
+    rc = load_config("configs/rosie_baseline.yaml")
+    assert rc["mode"] == "baseline" and rc["schedule"]["phases"] == 30 and rc["dqn"]["train_freq"] == 1
 
 
 def tiny_run_cfg(mode):
@@ -101,16 +104,54 @@ def tiny_run_cfg(mode):
 
 def test_coevo_end_to_end(tmp_path):
     coevo.run(tiny_run_cfg("coevo"), tmp_path, verbose=False)
-    for f in ("config.yaml", "scalars.csv", "episodes.csv", "ga.csv", "hof_matrix.csv",
-              "zombies_final.pt", "humans_final.npy", "hof/zombies_p001.pt", "hof/humans_p001.npy",
-              "reels/phase001.npz"):
+    for f in ("config.yaml", "scalars.csv", "stats/episodes.csv", "stats/ga.csv", "stats/hof_matrix.csv",
+              "stats/phase_summary.csv", "stats/progress.csv",
+              "zombies_final.pt", "humans_final.npy", "zombies_latest.pt", "humans_latest.npy",
+              "hof/zombies_p000.pt", "hof/humans_p000.npy", "hof/zombies_p001.pt", "hof/humans_p001.npy",
+              "reels/phase001.npz", "figures/phase_summary.png", "figures/progress.png"):
         assert (tmp_path / f).exists(), f
     import pandas as pd
-    hof = pd.read_csv(tmp_path / "hof_matrix.csv")
+    hof = pd.read_csv(tmp_path / "stats/hof_matrix.csv")
     assert len(hof) == 1 + 2          # phase 0 vs {0}, phase 1 vs {0, 1}
+    ps = pd.read_csv(tmp_path / "stats/phase_summary.csv")
+    assert list(ps.phase) == [0, 1] and ps.decisions.is_monotonic_increasing
 
 
 def test_baseline_end_to_end(tmp_path):
     coevo.run(tiny_run_cfg("baseline"), tmp_path, verbose=False)
     assert (tmp_path / "zombies_final.pt").exists()
-    assert not (tmp_path / "ga.csv").exists()
+    assert (tmp_path / "stats/phase_summary.csv").exists()
+    assert not (tmp_path / "stats/ga.csv").exists()
+
+
+def test_hof_and_reel_do_not_change_training(tmp_path):
+    """Evaluation settings use their own RNG, so they must not change what the hive trains on."""
+    import pandas as pd
+    a = tiny_run_cfg("coevo")
+    b = load_config("configs/smoke.yaml", [
+        "mode=coevo", "env.sim.max_steps=40", "dqn.width=8", "dqn.learning_starts=10",
+        "schedule.phases=2", "schedule.zombie_decisions=30", "ga.pop_size=20",
+        "schedule.hof_episodes=2", "schedule.reel=false", "schedule.progress_episodes=0"])
+    coevo.run(a, tmp_path / "a", verbose=False)
+    coevo.run(b, tmp_path / "b", verbose=False)
+    ea = pd.read_csv(tmp_path / "a/stats/episodes.csv")
+    eb = pd.read_csv(tmp_path / "b/stats/episodes.csv")
+    assert ea.seed.tolist() == eb.seed.tolist() and ea.infections.tolist() == eb.infections.tolist()
+
+
+def test_explore_act_holds_runs_and_matches_epsilon():
+    env = OutbreakEnv(EnvConfig(sim=Config(max_steps=60, zombie_ratio=1.75)), ScriptedHumans())
+    cfg = DQNConfig(width=8, explore_repeat=4, guide_prob=0.0, eps_start=0.3, eps_end=0.3)
+    agent = HiveDQN(env.board_shape, 60, cfg, device="cpu")
+    s = env.reset(0)
+    agent._new_episode_exploration()
+    greedy = agent.q_values(s).argmax(axis=1)
+    acts = [agent.explore_act(s, env) for _ in range(400)]       # same state: only exploration varies
+    explored = np.mean([a != greedy for a in acts])
+    assert 0.2 < explored < 0.4                                    # ~eps (random runs can equal greedy)
+    # a run holds one direction for explore_repeat decisions
+    seq = np.array(acts)[:, 0]
+    runs = [len(list(g)) for k, g in itertools.groupby(seq) if k != greedy[0]]
+    assert max(runs) >= 4
+    # evaluation-time act() is plain eps-greedy and ignores runs
+    assert (agent.act(s, eps=0.0) == greedy).all()

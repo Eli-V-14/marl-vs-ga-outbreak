@@ -57,6 +57,28 @@ python -m scripts.watch --model runs/coevo_s0/zombies_final.pt --humans town_cri
 python -m scripts.replay runs/coevo_s0/reels/phase010.npz                             # evolution reel
 ```
 
+## Long runs on ROSIE (DGX, 1 x V100, 8 CPU cores)
+
+```
+# once: make a virtualenv at <repo>/.venv (or set OUTBREAK_VENV) with the CUDA build of torch
+bash rosie/submit_long.sh          # seed 0: rosie_coevo + rosie_baseline, one GPU job each
+bash rosie/submit_long.sh 0 1 2    # three seeds of each (what the Mann-Whitney comparison needs)
+squeue -u $USER
+tail -f runs/slurm/outbreak_<jobid>.out
+```
+
+`configs/rosie_coevo.yaml`: 30 phases x 25k decisions (about 13-15 h). Every phase writes, under
+`runs/<name>_s<seed>/`:
+
+| path | what |
+|---|---|
+| `hof/zombies_pXXX.pt`, `hof/humans_pXXX.npy` | every frozen hive / population |
+| `zombies_latest.pt`, `humans_latest.npy` | newest of each (use these if a job is cut off) |
+| `stats/phase_summary.csv` | one row per phase: training, hall of fame, progress, GA |
+| `stats/progress.csv` | hive vs fixed opponents on fixed maps, per phase |
+| `stats/episodes.csv`, `stats/ga.csv`, `stats/hof_matrix.csv` | per episode / generation / matchup |
+| `figures/*.png` | redrawn after every phase (`phase_summary.png`, `progress.png`, ...) |
+
 Ablation switches (`env.*`): `full_observability`, `hive_memory`, `zombies_hear_shouts`, `human_comm`.
 
 Speed: ~70 ms per hive decision while training on a laptop CPU, so the default 20 x 10k-decision run

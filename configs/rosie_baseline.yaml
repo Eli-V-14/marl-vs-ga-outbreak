@@ -1,0 +1,5 @@
+# Long baseline run for ROSIE: identical hive, DQN, reward and schedule as rosie_coevo.yaml
+# (same training budget), but trained only against scripted humans that flee in a straight line.
+base: rosie_coevo.yaml
+name: rosie_baseline
+mode: baseline
