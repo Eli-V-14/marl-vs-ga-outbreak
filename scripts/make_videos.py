@@ -1,0 +1,47 @@
+"""Render one video per training phase (30 per run) for the evolution reel.
+
+    python -m scripts.make_videos --train-seed 0 --model coevo
+    python -m scripts.make_videos --train-seed 0 --model baseline --phases 1 15 30
+
+Every video of every run uses the same map (--video-seed) and the same opponent (--opponent), so
+phase 5 of training seed 0 co-evolution can be put next to phase 5 of training seed 2 base, etc.
+
+Writes results/videos/training_<t>/<co-evolution|base>/
+    phase_01.mp4 ... phase_30.mp4   (phase 30 = hof/zombies_p029.pt = zombies_final.pt)
+    phase_NN.npz                    the recorded match (python -m scripts.replay <file> to watch it)
+    index.csv                       phase -> checkpoint, infection rate, steps
+Existing videos are skipped (rerun with --force).
+"""
+import argparse
+
+from outbreak.final_eval import run_paths, make_phase_videos
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--train-seed", type=int, required=True)
+    p.add_argument("--model", required=True, help="coevo (co-evolution) or baseline (base)")
+    p.add_argument("--phases", type=int, nargs="+", default=None,
+                   help="1-based phases to render (default: all)")
+    p.add_argument("--opponent", default="silent_watch",
+                   help="held-out human strategy used in every video (neither model trained on it)")
+    p.add_argument("--video-seed", type=int, default=0, help="picks the map used for every video")
+    p.add_argument("--eps", type=float, default=0.05)
+    p.add_argument("--fps", type=int, default=30)
+    p.add_argument("--runs-root", default="runs")
+    p.add_argument("--run-dir", default=None)
+    p.add_argument("--out-root", default="results/videos")
+    p.add_argument("--device", default=None)
+    p.add_argument("--force", action="store_true")
+    args = p.parse_args()
+
+    paths = run_paths(args.train_seed, args.model, args.runs_root, args.run_dir).check(need_phases=True)
+    phases = None if args.phases is None else [x - 1 for x in args.phases]
+    print(f"videos for {paths.run_dir}  ->  {args.out_root}/training_{paths.train_seed}/{paths.label}/", flush=True)
+    make_phase_videos(paths, args.out_root, args.opponent, args.video_seed, phases, args.eps,
+                      args.fps, args.device, args.force)
+    print("done", flush=True)
+
+
+if __name__ == "__main__":
+    main()
