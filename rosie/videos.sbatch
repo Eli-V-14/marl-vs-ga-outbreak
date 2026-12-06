@@ -7,6 +7,8 @@
 # Args: <training seed> <coevo|baseline> [extra args]
 # Writes results/videos/training_<t>/<co-evolution|base>/phase_01.mp4 ... phase_30.mp4 (+ .npz, index.csv)
 # Finished videos are skipped, so resubmitting a cut-off job only renders what's missing.
+# The network runs on CPU (scripts.make_videos --device cpu default): some DGX nodes' GPUs fail on
+# first use (dh-dgx1-1, dh-dgx1-2), and the simulation, not the network, is the slow part anyway.
 #SBATCH --job-name=outbreak-videos
 #SBATCH --partition=dgx
 #SBATCH --exclude=dh-dgx1-2
@@ -31,6 +33,8 @@ export OMP_NUM_THREADS=${SLURM_CPUS_PER_GPU:-8}
 export MKL_NUM_THREADS=$OMP_NUM_THREADS
 export PYTHONUNBUFFERED=1
 export SDL_VIDEODRIVER=dummy          # no display on the compute node: pygame draws off-screen
+export SDL_AUDIODRIVER=dummy          # no sound card either (otherwise ALSA/pulse warnings flood the log)
+export PYGAME_HIDE_SUPPORT_PROMPT=1
 
 echo "host $(hostname)  job ${SLURM_JOB_ID:-local}  training seed $TRAIN_SEED  model $MODEL  started $(date)"
 python -c "import pygame, imageio_ffmpeg; print('pygame', pygame.version.ver, 'ffmpeg', imageio_ffmpeg.get_ffmpeg_exe())"

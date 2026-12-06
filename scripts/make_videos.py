@@ -31,7 +31,7 @@ def main():
     p.add_argument("--runs-root", default="runs")
     p.add_argument("--run-dir", default=None)
     p.add_argument("--out-root", default="results/videos")
-    p.add_argument("--device", default=None)
+    p.add_argument("--device", default="cpu", help="CPU avoids nodes with broken GPUs")
     p.add_argument("--force", action="store_true")
     args = p.parse_args()
 

@@ -9,6 +9,8 @@
 # Reads   runs/rosie_coevo_s<t>/  or  runs/rosie_baseline_s<t>/   (zombies_final.pt + config.yaml)
 # Writes  results/final_eval/training_<t>/<co-evolution|base>/evaluation_{3,4,5}/
 # A finished evaluation seed is skipped, so resubmitting a cut-off job only redoes what's missing.
+# The network runs on CPU (scripts.eval_final --device cpu default): some DGX nodes' GPUs fail on
+# first use (dh-dgx1-1, dh-dgx1-2), and the simulation, not the network, is the slow part anyway.
 #SBATCH --job-name=outbreak-eval
 #SBATCH --partition=dgx
 #SBATCH --exclude=dh-dgx1-2       # its GPU fails on first use (see train.sbatch)
@@ -35,7 +37,7 @@ export MKL_NUM_THREADS=$OMP_NUM_THREADS
 export PYTHONUNBUFFERED=1
 
 echo "host $(hostname)  job ${SLURM_JOB_ID:-local}  training seed $TRAIN_SEED  model $MODEL  started $(date)"
-python -c "import torch; print('torch', torch.__version__, 'cuda', torch.cuda.is_available())"
+python -c "import torch, pandas; print('torch', torch.__version__, '(network runs on CPU)')"
 
 python -m scripts.eval_final --train-seed "$TRAIN_SEED" --model "$MODEL" --eval-seeds 3 4 5 "$@"
 echo "finished $(date)"

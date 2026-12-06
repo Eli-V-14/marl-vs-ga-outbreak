@@ -213,6 +213,7 @@ def _frames(ep, label):
     """Yield (H, W, 3) uint8 frames of a recorded episode, drawn with the normal Renderer."""
     import os
     os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+    os.environ.setdefault("SDL_AUDIODRIVER", "dummy")      # no sound card on compute nodes
     from outbreak.render import Renderer      # first: it silences pygame's start-up banner
     import pygame
     renderer = Renderer(ep.frame(0))

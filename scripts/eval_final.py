@@ -27,7 +27,9 @@ def main():
     p.add_argument("--runs-root", default="runs")
     p.add_argument("--run-dir", default=None, help="override the run folder (default runs/rosie_<model>_s<t>)")
     p.add_argument("--out-root", default="results/final_eval")
-    p.add_argument("--device", default=None)
+    p.add_argument("--device", default="cpu",
+                   help="the network is tiny and the simulation dominates, so CPU is as fast and "
+                        "avoids nodes with broken GPUs (e.g. dh-dgx1-1, dh-dgx1-2)")
     p.add_argument("--force", action="store_true")
     args = p.parse_args()
 
