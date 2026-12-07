@@ -1,0 +1,3 @@
+opponent,episodes,trained_against,infection_rate_mean,infection_rate_std,infection_rate_median,steps_mean,steps_std,steps_median,time_to_full_mean,time_to_full_std,time_to_full_median,flank_rate_mean,flank_rate_std,flank_rate_median,zombie_spread_mean,zombie_spread_std,zombie_spread_median,full_infection_frac
+ga_t0,30,False,0.5549999999999999,0.24295238642368905,0.575,1000.0,0.0,1000.0,,,,0.22219824722920697,0.16511869910210683,0.225,27.438102855460208,2.4073434628557684,27.428816734382977,0.0
+ALL,30,False,0.5549999999999999,0.24295238642368905,0.575,1000.0,0.0,1000.0,,,,0.22219824722920697,0.16511869910210683,0.225,27.438102855460208,2.4073434628557684,27.428816734382977,0.0

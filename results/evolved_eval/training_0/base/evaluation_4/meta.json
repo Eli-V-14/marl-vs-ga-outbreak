@@ -1,0 +1,20 @@
+{
+  "training_seed": 0,
+  "model": "base",
+  "evaluation_seed": 4,
+  "checkpoint": "runs/rosie_baseline_s0/zombies_final.pt",
+  "checkpoint_sha256": "be4214bb41bff458",
+  "populations": {
+    "ga_t0": "runs/rosie_coevo_s0/humans_final.npy"
+  },
+  "population_sha256": {
+    "ga_t0": "c9230f756a54eea6"
+  },
+  "episodes_per_population": 30,
+  "eps": 0.05,
+  "map_seed_base": 3200400000,
+  "git_commit": "2013366",
+  "host": "dh-dgx1-1",
+  "workers": 8,
+  "finished": "2026-12-06 21:00:13"
+}
