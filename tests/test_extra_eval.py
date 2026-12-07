@@ -1,0 +1,107 @@
+"""Follow-up evaluations (evolved humans, per-phase, crossplay) on fake tiny runs."""
+import subprocess
+import sys
+import numpy as np
+import pandas as pd
+import pytest
+
+from outbreak.humans import N_GENES
+from outbreak import extra_eval as xe
+from outbreak import final_eval as fe
+from tests.test_final_eval import fake_run
+
+OPPS = ["flee_straight", "loners"]
+
+
+def add_humans(run, n_phases=2, pop=8, seed=0):
+    rng = np.random.default_rng(seed)
+    for p in range(n_phases):
+        np.save(run / "hof" / f"humans_p{p:03d}.npy", rng.random((pop, N_GENES)))
+    np.save(run / "humans_final.npy", rng.random((pop, N_GENES)))
+
+
+@pytest.fixture
+def runs(tmp_path):
+    root = tmp_path / "runs"
+    for t in (0, 1):
+        add_humans(fake_run(root, "rosie_coevo", t), seed=t)
+        fake_run(root, "rosie_baseline", t)
+    return root
+
+
+def test_discover_populations(runs):
+    pops = xe.discover_populations(runs)
+    assert list(pops) == ["ga_t0", "ga_t1"] and pops["ga_t1"][0] == 1
+
+
+def test_evolved_adds_new_populations_and_flags_own(runs, tmp_path):
+    out = tmp_path / "ev"
+    only0 = {"ga_t0": xe.discover_populations(runs)["ga_t0"]}
+    for m in ("coevo", "baseline"):
+        xe.evaluate_evolved(fe.run_paths(0, m, runs), [3], 2, out, runs, populations=only0, verbose=False)
+    co = pd.read_csv(out / "training_0/co-evolution/evaluation_3/episodes.csv")
+    base = pd.read_csv(out / "training_0/base/evaluation_3/episodes.csv")
+    assert set(co.opponent) == {"ga_t0"} and co.trained_against.all() and not base.trained_against.any()
+    assert list(co.map_seed) == list(base.map_seed)           # same maps for both models
+
+    # later: training seed 1 finished -> only ga_t1 is played, ga_t0 rows are kept as they were
+    xe.evaluate_evolved(fe.run_paths(0, "coevo", runs), [3], 2, out, runs, verbose=False)
+    co2 = pd.read_csv(out / "training_0/co-evolution/evaluation_3/episodes.csv")
+    assert set(co2.opponent) == {"ga_t0", "ga_t1"} and len(co2) == 4
+    pd.testing.assert_frame_equal(co2[co2.opponent == "ga_t0"].reset_index(drop=True), co)
+    assert not co2[co2.opponent == "ga_t1"].trained_against.any()
+    assert xe.evaluate_evolved(fe.run_paths(0, "coevo", runs), [3], 2, out, runs, verbose=False) is None
+
+
+def test_parallel_matches_serial(runs, tmp_path):
+    p = fe.run_paths(0, "coevo", runs)
+    a = xe.evaluate_phases(p, tmp_path / "a", n_episodes=6, opponents=OPPS, workers=1, verbose=False)
+    b = xe.evaluate_phases(p, tmp_path / "b", n_episodes=6, opponents=OPPS, workers=2, verbose=False)
+    key = ["phase", "opponent", "episode"]
+    pd.testing.assert_frame_equal(a.sort_values(key).reset_index(drop=True),
+                                  b.sort_values(key).reset_index(drop=True))
+
+
+def test_phases_layout_and_resume(runs, tmp_path):
+    out = tmp_path / "ph"
+    p = fe.run_paths(1, "baseline", runs)
+    xe.evaluate_phases(p, out, n_episodes=2, opponents=OPPS, phases=[0], verbose=False)
+    d = out / "training_1/base"
+    assert (d / "phase_01.csv").exists() and not (d / "phase_02.csv").exists()
+    df = xe.evaluate_phases(p, out, n_episodes=2, opponents=OPPS, verbose=False)
+    assert sorted(df.phase.unique()) == [1, 2] and len(df) == 2 * 2 * 2
+    s = pd.read_csv(d / "summary.csv", index_col=0)
+    assert {"flee_straight", "loners", "held_out", "all"} <= set(s.columns)
+    assert df[df.opponent == "flee_straight"].trained_against.all()   # base trained on flee_straight
+
+
+def test_crossplay_both_models_and_resume(runs, tmp_path):
+    out = tmp_path / "cp"
+    df = xe.crossplay_full(0, runs, out, every=1, n_episodes=2, verbose=False)
+    assert set(df.model) == {"co-evolution", "base"} and len(df) == 2 * 2 * 2 * 2
+    m = pd.read_csv(out / "training_0/matrix_base.csv", index_col=0)
+    assert m.shape == (2, 2)
+    again = xe.crossplay_full(0, runs, out, every=1, n_episodes=2, verbose=False)
+    assert len(again) == len(df)                                    # nothing replayed
+    assert xe._pick(30, 3)[-1] == 29 and xe._pick(30, 3)[:2] == [0, 3]
+
+
+def test_summarize_extra_runs_end_to_end(runs, tmp_path):
+    fin, ev, ph, cp, out = (tmp_path / x for x in ("fin", "ev", "ph", "cp", "sum"))
+    for t in (0, 1):
+        for m in ("coevo", "baseline"):
+            p = fe.run_paths(t, m, runs)
+            fe.evaluate_final(p, 3, 2, fin, OPPS, verbose=False)
+            xe.evaluate_evolved(p, [3], 2, ev, runs, verbose=False)
+            xe.evaluate_phases(p, ph, n_episodes=2, opponents=OPPS, verbose=False)
+    xe.crossplay_full(0, runs, cp, every=1, n_episodes=2, verbose=False)
+    r = subprocess.run([sys.executable, "-m", "scripts.summarize_extra", "--final-root", str(fin),
+                        "--evolved-root", str(ev), "--phase-root", str(ph), "--crossplay-root", str(cp),
+                        "--out", str(out)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    for f in ("evolved_stats.csv", "matrix.csv", "matrix.png", "seeds.csv", "seed_pairs.csv",
+              "phase_curves.png", "crossplay_t0.png"):
+        assert (out / f).exists(), f
+    st = pd.read_csv(out / "evolved_stats.csv")
+    assert st.iloc[0].n_a == 2 * 2 and st.iloc[1].n_a == 2 * 2     # own: t0+t1 own pops; held-out: the other
+    assert len(pd.read_csv(out / "seed_pairs.csv")) == 4
