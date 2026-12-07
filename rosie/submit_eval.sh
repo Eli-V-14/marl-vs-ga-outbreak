@@ -5,10 +5,12 @@
 #   bash rosie/submit_eval.sh 1 2        # training seeds 1 and 2 -> 4 jobs (once they're trained)
 #   bash rosie/submit_eval.sh 0 -- --episodes 50     # args after -- go to scripts.eval_final
 # A training seed whose run folders aren't finished yet is skipped with a message, not submitted.
-# Watch:   squeue -u $USER      tail -f runs/slurm/outbreak-eval_<jobid>.out
+# A job that is already queued or running (same seed and model) is not submitted again.
+# Watch:   squeue -u $USER      tail -f runs/slurm/outbreak-eval-t<seed>-<model>_<jobid>.out
 # Then:    python -m scripts.summarize_final
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source rosie/_submit_once.sh
 mkdir -p runs/slurm                      # must exist before sbatch, or the job has nowhere to log
 
 SEEDS=(); EXTRA=()
@@ -25,6 +27,6 @@ for t in "${SEEDS[@]}"; do
             echo "skip training seed $t $model: $run/zombies_final.pt not found (not trained yet?)"
             continue
         fi
-        sbatch rosie/eval_final.sbatch "$t" "$model" ${EXTRA[@]+"${EXTRA[@]}"}
+        submit_once "outbreak-eval-t$t-$model" rosie/eval_final.sbatch "$t" "$model" ${EXTRA[@]+"${EXTRA[@]}"}
     done
 done

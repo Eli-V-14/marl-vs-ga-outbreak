@@ -1,0 +1,3 @@
+training_seed,model,scripted_held_out_mean,scripted_held_out_std,scripted_episodes,evolved_held_out_mean
+0,base,0.7479629629629629,0.24183420645631348,540,
+0,co-evolution,0.8186111111111111,0.2239817542153772,540,

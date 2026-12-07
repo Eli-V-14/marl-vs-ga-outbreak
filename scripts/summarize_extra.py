@@ -30,6 +30,12 @@ A, B = "co-evolution", "base"
 COLORS = {A: "#257de0", B: "#f47230"}           # fixed: co-evolution blue, base orange
 
 
+def held_out(df):
+    """Scripted opponents neither model trained on: every one but flee_straight (base's training
+    opponent). Same 6 opponents for both models, so their means are comparable."""
+    return df[df.opponent != "flee_straight"]
+
+
 def mwu(x, y):
     x, y = np.asarray(x, float), np.asarray(y, float)
     x, y = x[~np.isnan(x)], y[~np.isnan(y)]
@@ -128,7 +134,7 @@ def main():
 
     # ---- comparing training seeds ----
     if len(scripted):
-        held = scripted[~scripted.trained_against.astype(bool)]
+        held = held_out(scripted)
         seeds = held.groupby(["training_seed", "model"]).infection_rate.agg(["mean", "std", "count"])
         seeds.columns = ["scripted_held_out_mean", "scripted_held_out_std", "scripted_episodes"]
         if len(evolved):
@@ -164,7 +170,7 @@ def main():
         fig, axes = plt.subplots(int(np.ceil(n / cols)), cols, figsize=(3.2 * cols, 2.4 * np.ceil(n / cols)),
                                  sharex=True, sharey=True, squeeze=False)
         panels = [(o, phases[phases.opponent == o]) for o in opps]
-        panels.append(("held-out mean", phases[~phases.trained_against.astype(bool)]))
+        panels.append(("held-out mean", held_out(phases)))
         for ax, (name, g) in zip(axes.flat, panels):
             for model in (A, B):
                 gm = g[g.model == model]
@@ -189,7 +195,7 @@ def main():
         fig.savefig(out / "phase_curves.png", dpi=150)
         plt.close(fig)
         print(f"\nper-phase held-out infection (mean over seeds):\n"
-              + phases[~phases.trained_against.astype(bool)].pivot_table(
+              + held_out(phases).pivot_table(
                   index="phase", columns="model", values="infection_rate").round(3).T.to_string())
 
     # ---- diagonal: zombie phase p vs GA phase p ----

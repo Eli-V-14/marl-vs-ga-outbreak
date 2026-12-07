@@ -5,10 +5,12 @@
 #   bash rosie/submit_extra.sh crossplay 1 2 -- --every 2     # args after -- go to scripts.extra_eval
 #   bash rosie/submit_extra.sh diagonal 0           # zombie phase p vs GA phase p, p = 1..30
 # A training seed whose co-evolution run isn't finished yet is skipped with a message.
-# Watch:  squeue -u $USER      tail -f runs/slurm/outbreak-extra_<jobid>.out
+# A job that is already queued or running (same kind and seed) is not submitted again.
+# Watch:  squeue -u $USER      tail -f runs/slurm/outbreak-<kind>-t<seed>_<jobid>.out
 # Then:   python -m scripts.summarize_extra
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source rosie/_submit_once.sh
 mkdir -p runs/slurm
 
 KIND=${1:?usage: bash rosie/submit_extra.sh <evolved|phases|crossplay|diagonal> <training seed>... [-- extra args]}
@@ -27,5 +29,5 @@ for t in "${SEEDS[@]}"; do
         echo "skip training seed $t: $run/zombies_final.pt not found (not trained yet?)"
         continue
     fi
-    sbatch rosie/extra_eval.sbatch "$KIND" "$t" ${EXTRA[@]+"${EXTRA[@]}"}
+    submit_once "outbreak-$KIND-t$t" rosie/extra_eval.sbatch "$KIND" "$t" ${EXTRA[@]+"${EXTRA[@]}"}
 done

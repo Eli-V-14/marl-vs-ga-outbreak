@@ -110,6 +110,40 @@ def test_ga_videos_pair_zombie_and_human_phase(runs, tmp_path):
         fe.make_phase_videos(fe.run_paths(0, "baseline", runs), out, "ga", verbose=False)
 
 
+def test_seed_1_never_touches_seed_0_results(runs, tmp_path):
+    """Every kind of job for training seed 1 writes only under training_1/ and leaves seed 0's
+    files byte-for-byte as they were."""
+    roots = {k: tmp_path / k for k in ("fin", "vid", "ga", "ev", "ph", "cp", "dg")}
+
+    def run_all(t):
+        for m in ("coevo", "baseline"):
+            p = fe.run_paths(t, m, runs)
+            fe.evaluate_final(p, 3, 2, roots["fin"], OPPS, verbose=False)
+            fe.make_phase_videos(p, roots["vid"], "loners", phases=[0], fps=5, verbose=False)
+            fe.make_phase_videos(p, roots["ga"], "ga", phases=[0], fps=5, verbose=False,
+                                 human_run_dir=fe.run_paths(t, "coevo", runs).run_dir)
+            xe.evaluate_evolved(p, [3], 2, roots["ev"], runs,
+                                populations={f"ga_t{t}": xe.discover_populations(runs)[f"ga_t{t}"]},
+                                verbose=False)
+            xe.evaluate_phases(p, roots["ph"], n_episodes=2, opponents=OPPS, verbose=False)
+        xe.crossplay_full(t, runs, roots["cp"], every=1, n_episodes=2, verbose=False)
+        xe.crossplay_full(t, runs, roots["dg"], n_episodes=2, diagonal=True, verbose=False)
+
+    def snapshot():
+        return {f: f.read_bytes() for r in roots.values() for f in r.rglob("*") if f.is_file()}
+
+    run_all(0)
+    before = snapshot()
+    assert before and all("training_0" in f.parts for f in before)
+    run_all(1)
+    after = snapshot()
+    assert {f: b for f, b in after.items() if "training_0" in f.parts} == before
+    new = set(after) - set(before)
+    assert new and all("training_1" in f.parts for f in new)
+    for r in roots.values():                     # both seeds present side by side in every root
+        assert {d.name for d in r.iterdir()} == {"training_0", "training_1"}
+
+
 def test_summarize_extra_runs_end_to_end(runs, tmp_path):
     fin, ev, ph, cp, dg, out = (tmp_path / x for x in ("fin", "ev", "ph", "cp", "dg", "sum"))
     for t in (0, 1):

@@ -1,0 +1,4 @@
+group,mean_co-evolution,mean_base,U,p,r,n_a,n_b,training_seeds
+own population (co-evolution trained on it),0.5833333333333334,0.6222222222222221,3632.0,0.2310513612892987,-0.1032098765432099,90,90,0
+held-out populations (other training seeds),,,,,,0,0,
+training 0 own,0.5833333333333334,0.6222222222222221,3632.0,0.2310513612892987,-0.1032098765432099,90,90,0
