@@ -245,21 +245,34 @@ def write_video(ep, path, label, fps=30, hold_last=1.0):
 
 
 def make_phase_videos(paths, out_root, opponent="silent_watch", video_seed=0, phases=None,
-                      eps=0.05, fps=30, device=None, force=False, verbose=True):
-    """One video per saved phase checkpoint, all on the same map against the same opponent, so
-    the 30 videos of a run (and the runs of every training seed) can be compared side by side.
+                      eps=0.05, fps=30, device=None, force=False, verbose=True, human_run_dir=None):
+    """One video per saved phase checkpoint, all on the same map, so the 30 videos of a run (and
+    the runs of every training seed) can be compared side by side.
+    opponent: a scripted strategy (the same one in every video), or "ga": zombie phase p plays the
+    GA population saved at phase p (hof/humans_pXXX.npy of human_run_dir, default the run itself),
+    i.e. both sides as they were at that point of co-evolution.
     Writes phase_NN.mp4 (NN = 1-based phase), the replay phase_NN.npz, and index.csv."""
     from outbreak.coevo import record_episode
     from outbreak.replay import load_episode
+    from outbreak.humans import GenomeHumans
 
     paths.check(need_phases=True)
     ckpts = paths.phase_checkpoints()
     n_phases = len(ckpts)
     chosen = range(n_phases) if phases is None else [p for p in phases if 0 <= p < n_phases]
     env_cfg = _env_for(paths)
-    suite = held_out_opponents(env_cfg.sim.n_humans)
-    if opponent not in suite:
-        raise ValueError(f"unknown opponent {opponent!r}; choose from {sorted(suite)}")
+    n_h = env_cfg.sim.n_humans
+    ga = opponent == "ga"
+    if ga:
+        hpops = sorted((Path(human_run_dir or paths.run_dir) / "hof").glob("humans_p*.npy"))
+        if not hpops:
+            raise FileNotFoundError(f"no {Path(human_run_dir or paths.run_dir) / 'hof'}/humans_p*.npy "
+                                    "(GA videos need a co-evolution run)")
+        chosen = [p for p in chosen if p < len(hpops)]
+    else:
+        suite = held_out_opponents(n_h)
+        if opponent not in suite:
+            raise ValueError(f"unknown opponent {opponent!r}; choose from {sorted(suite) + ['ga']}")
     env = OutbreakEnv(env_cfg)
     out = video_dir(out_root, paths.train_seed, paths.model)
     out.mkdir(parents=True, exist_ok=True)
@@ -278,14 +291,25 @@ def make_phase_videos(paths, out_root, opponent="silent_watch", video_seed=0, ph
             continue
         t0 = time.time()
         agent = HiveDQN.load(ck, device=device)
-        env.set_humans(suite[opponent]())
+        if ga:
+            pop = np.load(hpops[p])
+            # 20 of the population's 40 individuals; the draw depends only on (video seed, phase)
+            idx = np.random.default_rng([video_seed, p]).choice(len(pop), size=n_h, replace=n_h > len(pop))
+            opp_name = f"ga_p{p + 1:02d}"
+            env.set_humans(GenomeHumans(pop[idx], name=opp_name))
+            vs = f"GA humans phase {p + 1}"
+        else:
+            opp_name = opponent
+            env.set_humans(suite[opponent]())
+            vs = opponent
         summ = record_episode(env, agent.policy(eps, seed=[video_seed, p]), map_seed, npz,
                               {"training_seed": paths.train_seed, "model": paths.label,
-                               "phase": p + 1, "checkpoint": ck.name, "opponent": opponent})
-        label = f"training {paths.train_seed} | {paths.label} | phase {p + 1}/{n_phases} | vs {opponent}"
+                               "phase": p + 1, "checkpoint": ck.name, "opponent": opp_name})
+        label = (f"training {paths.train_seed} | {paths.label} | {'zombies ' if ga else ''}"
+                 f"phase {p + 1}/{n_phases} | vs {vs}")      # scripted label unchanged from seed 0's videos
         write_video(load_episode(npz), mp4, label, fps=fps)
         rows.append({"phase": p + 1, "video": mp4.name, "replay": npz.name, "checkpoint": ck.name,
-                     "opponent": opponent, "map_seed": map_seed,
+                     "opponent": opp_name, "humans": hpops[p].name if ga else opponent, "map_seed": map_seed,
                      **{m: summ[m] for m in ("infection_rate", "steps", "time_to_full", "flank_rate")}})
         if verbose:
             print(f"  {mp4}  infection {summ['infection_rate']:.2f}  steps {summ['steps']}  "

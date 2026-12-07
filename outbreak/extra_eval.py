@@ -8,6 +8,7 @@
              the hive learns during training transfer to opponents it never trained against?
   crossplay  zombie checkpoints of BOTH models vs the co-evolution run's hall-of-fame human
              populations, zombie phase x human phase, for one training seed.
+  diagonal   the matched phases only: zombie phase p vs human phase p for p = 1..30, both models.
 
 The model x opponent matrix over every final model (scripted and evolved opponents) is built from
 these results by scripts/summarize_extra.py and needs no extra simulation.
@@ -16,6 +17,7 @@ Layout:
   results/evolved_eval/training_<t>/<co-evolution|base>/evaluation_<e>/{episodes.csv, summary.csv, meta.json}
   results/phase_eval/training_<t>/<co-evolution|base>/{phase_NN.csv, phases.csv, summary.csv}
   results/crossplay/training_<t>/{episodes.csv, matrix_co-evolution.csv, matrix_base.csv}
+  results/crossplay_diagonal/training_<t>/{episodes.csv, diagonal.csv}
 
 Everything can be resumed: a rerun skips what already exists, so 'evolved' picks up the
 populations of training seeds 1 and 2 by itself once those runs finish.
@@ -287,9 +289,13 @@ def _pick(n, every):
 
 
 def crossplay_full(train_seed, runs_root="runs", out_root="results/crossplay", every=3, n_episodes=10,
-                   eval_seed=3, eps=0.05, device="cpu", force=False, workers=1, verbose=True):
+                   eval_seed=3, eps=0.05, device="cpu", force=False, workers=1, verbose=True,
+                   diagonal=False):
     """Zombie checkpoints of both models (every k-th phase + the last) vs the co-evolution run's
     hall-of-fame human populations (same phases), all under the co-evolution run's env settings.
+    diagonal=True plays only matched phases instead: zombie phase p vs human phase p, p = 1..30
+    (every is ignored). humans_p was evolved against zombies_p, so each cell is a population
+    against the exact zombies it adapted to.
     Writes episodes.csv (saved as it goes, so a rerun only plays missing cells) and one
     zombie_phase x human_phase matrix of mean infection rate per model."""
     coevo = run_paths(train_seed, "coevo", runs_root).check(need_phases=True)
@@ -312,16 +318,19 @@ def crossplay_full(train_seed, runs_root="runs", out_root="results/crossplay", e
     tasks = []
     for m in models:
         zck = m.phase_checkpoints()
-        for zi in _pick(len(zck), every):
-            for hi in _pick(len(humans), every):
-                if (m.label, zi + 1, hi + 1) in done:
-                    continue
-                tags = {"training_seed": train_seed, "model": m.label, "zombie_phase": zi + 1,
-                        "human_phase": hi + 1, "evaluation_seed": eval_seed}
-                for block in _chunks(n_episodes):
-                    tasks.append(_task(zck[zi], coevo.config, population(f"humans_p{hi:03d}", humans[hi]),
-                                       eval_seed, CROSSPLAY_SEED_BASE + eval_seed * SEEDS_PER_EVAL,
-                                       block, tags, eps, device))
+        if diagonal:
+            cells = [(i, i) for i in range(min(len(zck), len(humans)))]
+        else:
+            cells = [(zi, hi) for zi in _pick(len(zck), every) for hi in _pick(len(humans), every)]
+        for zi, hi in cells:
+            if (m.label, zi + 1, hi + 1) in done:
+                continue
+            tags = {"training_seed": train_seed, "model": m.label, "zombie_phase": zi + 1,
+                    "human_phase": hi + 1, "evaluation_seed": eval_seed}
+            for block in _chunks(n_episodes):
+                tasks.append(_task(zck[zi], coevo.config, population(f"humans_p{hi:03d}", humans[hi]),
+                                   eval_seed, CROSSPLAY_SEED_BASE + eval_seed * SEEDS_PER_EVAL,
+                                   block, tags, eps, device))
 
     t0 = time.time()
     rows, frames = [], [prev]
@@ -339,6 +348,14 @@ def crossplay_full(train_seed, runs_root="runs", out_root="results/crossplay", e
     df = pd.concat(frames, ignore_index=True)
     if df.empty:
         return None
+    if diagonal:
+        table = df.pivot_table(index="zombie_phase", columns="model", values="infection_rate", aggfunc="mean")
+        table.index.name = "phase"
+        table.to_csv(out / "diagonal.csv")
+        if verbose:
+            print("\nzombies phase p vs co-evolution humans phase p, mean infection rate:")
+            print(table.round(3).to_string(), flush=True)
+        return df
     for label, g in df.groupby("model"):
         mat = g.pivot_table(index="zombie_phase", columns="human_phase", values="infection_rate", aggfunc="mean")
         mat.to_csv(out / f"matrix_{label}.csv")
@@ -361,5 +378,6 @@ def collect_phases(out_root="results/phase_eval"):
 
 
 def collect_crossplay(out_root="results/crossplay"):
+    """Also used for the diagonal runs (out_root results/crossplay_diagonal)."""
     files = sorted(Path(out_root).glob("training_*/episodes.csv"))
     return pd.concat([pd.read_csv(f) for f in files], ignore_index=True) if files else pd.DataFrame()

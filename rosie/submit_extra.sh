@@ -3,6 +3,7 @@
 #   bash rosie/submit_extra.sh evolved 0            # 1 job
 #   bash rosie/submit_extra.sh phases 0 1 2         # 3 jobs
 #   bash rosie/submit_extra.sh crossplay 1 2 -- --every 2     # args after -- go to scripts.extra_eval
+#   bash rosie/submit_extra.sh diagonal 0           # zombie phase p vs GA phase p, p = 1..30
 # A training seed whose co-evolution run isn't finished yet is skipped with a message.
 # Watch:  squeue -u $USER      tail -f runs/slurm/outbreak-extra_<jobid>.out
 # Then:   python -m scripts.summarize_extra
@@ -10,9 +11,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p runs/slurm
 
-KIND=${1:?usage: bash rosie/submit_extra.sh <evolved|phases|crossplay> <training seed>... [-- extra args]}
+KIND=${1:?usage: bash rosie/submit_extra.sh <evolved|phases|crossplay|diagonal> <training seed>... [-- extra args]}
 shift
-case "$KIND" in evolved|phases|crossplay) ;; *) echo "unknown kind '$KIND'"; exit 1 ;; esac
+case "$KIND" in evolved|phases|crossplay|diagonal) ;; *) echo "unknown kind '$KIND'"; exit 1 ;; esac
 SEEDS=(); EXTRA=()
 while [ $# -gt 0 ]; do
     if [ "$1" = "--" ]; then shift; EXTRA=("$@"); break; fi

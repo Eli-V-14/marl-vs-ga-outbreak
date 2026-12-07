@@ -10,6 +10,7 @@ Works with whatever exists so far; rerun as more training seeds finish. Writes r
     seed_pairs.csv        every co-evolution seed vs every base seed (held-out scripted), U, p, effect
     phase_curves.csv/.png infection rate per phase, per opponent, mean over training seeds
     crossplay_t<t>.png    zombie phase x human phase heatmaps per training seed
+    diagonal.csv/.png     zombie phase p vs GA phase p, p = 1..30, per training seed and model
 
 Effect size r = rank-biserial correlation, 2U/(n1*n2) - 1: +1 = co-evolution always infects more.
 Note: episodes from one trained model are not independent samples of "training method". With
@@ -76,6 +77,7 @@ def main():
     ap.add_argument("--evolved-root", default="results/evolved_eval")
     ap.add_argument("--phase-root", default="results/phase_eval")
     ap.add_argument("--crossplay-root", default="results/crossplay")
+    ap.add_argument("--diagonal-root", default="results/crossplay_diagonal")
     ap.add_argument("--out", default="results/summary")
     args = ap.parse_args()
     out = Path(args.out)
@@ -87,8 +89,9 @@ def main():
     evolved = collect_evolved(args.evolved_root)
     phases = collect_phases(args.phase_root)
     cross = collect_crossplay(args.crossplay_root)
+    diag = collect_crossplay(args.diagonal_root)
     print(f"found: final_eval {len(scripted)} episodes, evolved {len(evolved)}, "
-          f"phases {len(phases)}, crossplay {len(cross)}")
+          f"phases {len(phases)}, crossplay {len(cross)}, diagonal {len(diag)}")
 
     # ---- 1 + 2: evolved populations ----
     if len(evolved):
@@ -188,6 +191,31 @@ def main():
         print(f"\nper-phase held-out infection (mean over seeds):\n"
               + phases[~phases.trained_against.astype(bool)].pivot_table(
                   index="phase", columns="model", values="infection_rate").round(3).T.to_string())
+
+    # ---- diagonal: zombie phase p vs GA phase p ----
+    if len(diag):
+        d = diag.rename(columns={"zombie_phase": "phase"})
+        d.pivot_table(index="phase", columns=["model", "training_seed"], values="infection_rate",
+                      aggfunc="mean").to_csv(out / "diagonal.csv")
+        fig, ax = plt.subplots(figsize=(6.4, 3.6))
+        for model in (A, B):
+            gm = d[d.model == model]
+            if gm.empty:
+                continue
+            per_seed = gm.groupby(["training_seed", "phase"]).infection_rate.mean().unstack("training_seed")
+            for s in per_seed:
+                ax.plot(per_seed.index, per_seed[s], color=COLORS[model], lw=0.8, alpha=0.35)
+            ax.plot(per_seed.index, per_seed.mean(axis=1), color=COLORS[model], lw=2,
+                    label=f"{model} zombies")
+        ax.set(xlabel="phase p", ylabel="infection rate", ylim=(0, 1),
+               title="Zombies of phase p vs GA humans of phase p")
+        ax.grid(axis="y", color="#e5e5e5", lw=0.6)
+        ax.legend(frameon=False)
+        fig.tight_layout()
+        fig.savefig(out / "diagonal.png", dpi=150)
+        plt.close(fig)
+        print("\nzombie phase p vs GA phase p (mean over seeds):\n"
+              + d.pivot_table(index="phase", columns="model", values="infection_rate").round(3).T.to_string())
 
     # ---- crossplay heatmaps ----
     for t, g in cross.groupby("training_seed") if len(cross) else []:

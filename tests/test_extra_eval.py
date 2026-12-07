@@ -86,8 +86,32 @@ def test_crossplay_both_models_and_resume(runs, tmp_path):
     assert xe._pick(30, 3)[-1] == 29 and xe._pick(30, 3)[:2] == [0, 3]
 
 
+def test_diagonal_plays_matched_phases_only(runs, tmp_path):
+    out = tmp_path / "dg"
+    df = xe.crossplay_full(0, runs, out, n_episodes=2, diagonal=True, verbose=False)
+    assert (df.zombie_phase == df.human_phase).all()
+    assert sorted(df.zombie_phase.unique()) == [1, 2] and set(df.model) == {"co-evolution", "base"}
+    assert set(df.opponent) == {"humans_p000", "humans_p001"}
+    t = pd.read_csv(out / "training_0/diagonal.csv", index_col=0)
+    assert list(t.index) == [1, 2] and {"co-evolution", "base"} <= set(t.columns)
+
+
+def test_ga_videos_pair_zombie_and_human_phase(runs, tmp_path):
+    out = tmp_path / "vid"
+    coevo_dir = fe.run_paths(0, "coevo", runs).run_dir
+    for m in ("coevo", "baseline"):
+        fe.make_phase_videos(fe.run_paths(0, m, runs), out, "ga", phases=[1], fps=10, verbose=False,
+                             human_run_dir=coevo_dir)
+    for label in ("co-evolution", "base"):
+        idx = pd.read_csv(out / f"training_0/{label}/index.csv")
+        assert list(idx.phase) == [2] and idx.humans[0] == "humans_p001.npy"
+        assert (out / f"training_0/{label}/phase_02.mp4").exists()
+    with pytest.raises(FileNotFoundError, match="co-evolution run"):
+        fe.make_phase_videos(fe.run_paths(0, "baseline", runs), out, "ga", verbose=False)
+
+
 def test_summarize_extra_runs_end_to_end(runs, tmp_path):
-    fin, ev, ph, cp, out = (tmp_path / x for x in ("fin", "ev", "ph", "cp", "sum"))
+    fin, ev, ph, cp, dg, out = (tmp_path / x for x in ("fin", "ev", "ph", "cp", "dg", "sum"))
     for t in (0, 1):
         for m in ("coevo", "baseline"):
             p = fe.run_paths(t, m, runs)
@@ -95,12 +119,13 @@ def test_summarize_extra_runs_end_to_end(runs, tmp_path):
             xe.evaluate_evolved(p, [3], 2, ev, runs, verbose=False)
             xe.evaluate_phases(p, ph, n_episodes=2, opponents=OPPS, verbose=False)
     xe.crossplay_full(0, runs, cp, every=1, n_episodes=2, verbose=False)
+    xe.crossplay_full(0, runs, dg, n_episodes=2, diagonal=True, verbose=False)
     r = subprocess.run([sys.executable, "-m", "scripts.summarize_extra", "--final-root", str(fin),
                         "--evolved-root", str(ev), "--phase-root", str(ph), "--crossplay-root", str(cp),
-                        "--out", str(out)], capture_output=True, text=True)
+                        "--diagonal-root", str(dg), "--out", str(out)], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
     for f in ("evolved_stats.csv", "matrix.csv", "matrix.png", "seeds.csv", "seed_pairs.csv",
-              "phase_curves.png", "crossplay_t0.png"):
+              "phase_curves.png", "crossplay_t0.png", "diagonal.png"):
         assert (out / f).exists(), f
     st = pd.read_csv(out / "evolved_stats.csv")
     assert st.iloc[0].n_a == 2 * 2 and st.iloc[1].n_a == 2 * 2     # own: t0+t1 own pops; held-out: the other

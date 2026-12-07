@@ -3,6 +3,7 @@
     python -m scripts.extra_eval evolved   --train-seed 0     # final zombies vs evolved humans
     python -m scripts.extra_eval phases    --train-seed 0     # phases 1-30 vs the 7 scripted opponents
     python -m scripts.extra_eval crossplay --train-seed 0     # zombie phase x human phase, both models
+    python -m scripts.extra_eval diagonal  --train-seed 0     # zombie phase p vs human phase p, p = 1..30
 
 Outputs go to results/evolved_eval, results/phase_eval and results/crossplay. A rerun skips
 what is already done: 'evolved' adds the populations of new training seeds (ga_t1, ga_t2) once
@@ -16,11 +17,12 @@ from outbreak.extra_eval import default_workers, evaluate_evolved, evaluate_phas
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("kind", choices=["evolved", "phases", "crossplay"])
+    p.add_argument("kind", choices=["evolved", "phases", "crossplay", "diagonal"])
     p.add_argument("--train-seed", type=int, required=True)
     p.add_argument("--models", nargs="+", default=["coevo", "baseline"], help="evolved / phases only")
     p.add_argument("--episodes", type=int, default=None,
-                   help="per opponent (default: evolved 30 per eval seed, phases 20, crossplay 10 per cell)")
+                   help="per opponent (default: evolved 30 per eval seed, phases 20, crossplay 10 per "
+                        "cell, diagonal 20 per phase)")
     p.add_argument("--eval-seeds", type=int, nargs="+", default=[3, 4, 5], help="evolved only")
     p.add_argument("--eval-seed", type=int, default=3, help="phases / crossplay")
     p.add_argument("--opponents", nargs="+", default=EVAL_OPPONENTS, help="phases only")
@@ -38,6 +40,11 @@ def main():
     if a.kind == "crossplay":
         crossplay_full(a.train_seed, a.runs_root, a.out_root or "results/crossplay", a.every,
                        a.episodes or 10, a.eval_seed, a.eps, a.device, a.force, a.workers)
+        print("done", flush=True)
+        return
+    if a.kind == "diagonal":
+        crossplay_full(a.train_seed, a.runs_root, a.out_root or "results/crossplay_diagonal", 1,
+                       a.episodes or 20, a.eval_seed, a.eps, a.device, a.force, a.workers, diagonal=True)
         print("done", flush=True)
         return
 

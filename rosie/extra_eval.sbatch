@@ -4,12 +4,14 @@
 #   sbatch rosie/extra_eval.sbatch evolved   0      # final zombies vs evolved humans (humans_final.npy)
 #   sbatch rosie/extra_eval.sbatch phases    0      # phases 1-30 vs the 7 scripted opponents
 #   sbatch rosie/extra_eval.sbatch crossplay 0      # zombie phase x human phase, both models
+#   sbatch rosie/extra_eval.sbatch diagonal  0      # zombie phase p vs human phase p, p = 1..30
 #   sbatch rosie/extra_eval.sbatch phases 1 --episodes 30          (extra args go to scripts.extra_eval)
-# Args: <evolved|phases|crossplay> <training seed> [extra args]
+# Args: <evolved|phases|crossplay|diagonal> <training seed> [extra args]
 # Episodes run in parallel, one worker per CPU (8 here; raise --cpus-per-gpu for more).
 # Everything is resumable: resubmitting a cut-off job only redoes what's missing.
 # Rough times with 8 workers (~1.3 s per episode measured on a laptop, both models):
-#   evolved ~5 min per population, phases ~3 h (8400 episodes), crossplay ~1 h (every 3rd phase).
+#   evolved ~5 min per population, phases ~3 h (8400 episodes), crossplay ~1 h (every 3rd phase),
+#   diagonal ~15 min (1200 episodes).
 #SBATCH --job-name=outbreak-extra
 #SBATCH --partition=dgx
 #SBATCH --exclude=dh-dgx1-2
@@ -20,8 +22,8 @@
 #SBATCH --output=runs/slurm/%x_%j.out
 
 set -eo pipefail
-KIND=${1:?usage: sbatch rosie/extra_eval.sbatch <evolved|phases|crossplay> <training seed> [args]}
-TRAIN_SEED=${2:?usage: sbatch rosie/extra_eval.sbatch <evolved|phases|crossplay> <training seed> [args]}
+KIND=${1:?usage: sbatch rosie/extra_eval.sbatch <evolved|phases|crossplay|diagonal> <training seed> [args]}
+TRAIN_SEED=${2:?usage: sbatch rosie/extra_eval.sbatch <evolved|phases|crossplay|diagonal> <training seed> [args]}
 shift 2
 
 VENV=${OUTBREAK_VENV:-.venv}
