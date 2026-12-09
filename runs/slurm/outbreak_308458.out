@@ -1,0 +1,113 @@
+host dh-dgx1-3  job 308458  config configs/rosie_coevo.yaml  seed 0  started Sat 05 Dec 2026 02:18:59 PM CST
+name, memory.total [MiB]
+Tesla V100-SXM2-32GB, 32768 MiB
+python ok, torch 2.14.1+cu126 cuda True
+GPU allocation ok 16777216.0
+training rosie_coevo (coevo) -> runs/rosie_coevo_s0
+[rosie_coevo] phase 1/30  train infect 0.86  vs latest humans 1.00  progress 0.83  eps 0.05  loss 0.0014  18.1 min (total 18)  GA fit 0.42/0.80
+warning: couldn't place house
+warning: couldn't place house
+warning: couldn't place house
+warning: couldn't place house
+[rosie_coevo] phase 2/30  train infect 0.91  vs latest humans 0.93  progress 0.76  eps 0.05  loss 0.0006  18.9 min (total 37)  GA fit 0.64/1.00
+warning: couldn't place big_house
+warning: couldn't place big_house
+warning: couldn't place big_house
+warning: couldn't place big_house
+[rosie_coevo] phase 3/30  train infect 0.90  vs latest humans 0.87  progress 0.84  eps 0.05  loss 0.0005  18.6 min (total 56)  GA fit 0.46/0.80
+warning: couldn't place big_house
+warning: couldn't place big_house
+[rosie_coevo] phase 4/30  train infect 0.94  vs latest humans 0.97  progress 0.79  eps 0.05  loss 0.0005  16.6 min (total 72)  GA fit 0.54/0.92
+warning: couldn't place big_house
+warning: couldn't place big_house
+warning: couldn't place house
+warning: couldn't place house
+warning: couldn't place big_house
+warning: couldn't place big_house
+[rosie_coevo] phase 5/30  train infect 0.93  vs latest humans 0.97  progress 0.85  eps 0.05  loss 0.0005  16.8 min (total 89)  GA fit 0.63/1.00
+warning: couldn't place big_house
+warning: couldn't place big_house
+warning: couldn't place big_house
+warning: couldn't place big_house
+[rosie_coevo] phase 6/30  train infect 0.95  vs latest humans 0.97  progress 0.91  eps 0.05  loss 0.0005  17.5 min (total 107)  GA fit 0.43/0.78
+warning: couldn't place big_house
+warning: couldn't place big_house
+[rosie_coevo] phase 7/30  train infect 0.95  vs latest humans 0.95  progress 0.90  eps 0.05  loss 0.0005  17.1 min (total 124)  GA fit 0.45/0.83
+warning: couldn't place house
+warning: couldn't place big_house
+warning: couldn't place house
+[rosie_coevo] phase 8/30  train infect 0.97  vs latest humans 0.95  progress 0.90  eps 0.05  loss 0.0005  17.9 min (total 142)  GA fit 0.44/0.74
+warning: couldn't place house
+warning: couldn't place big_house
+warning: couldn't place house
+[rosie_coevo] phase 9/30  train infect 0.98  vs latest humans 0.97  progress 0.91  eps 0.05  loss 0.0005  17.7 min (total 160)  GA fit 0.52/0.92
+warning: couldn't place big_house
+warning: couldn't place big_house
+warning: couldn't place big_house
+[rosie_coevo] phase 10/30  train infect 0.98  vs latest humans 0.97  progress 0.90  eps 0.05  loss 0.0005  17.8 min (total 177)  GA fit 0.41/0.64
+warning: couldn't place big_house
+[rosie_coevo] phase 11/30  train infect 0.99  vs latest humans 0.97  progress 0.91  eps 0.05  loss 0.0005  17.2 min (total 195)  GA fit 0.37/0.72
+warning: couldn't place house
+warning: couldn't place rect_house
+warning: couldn't place big_house
+warning: couldn't place big_house
+[rosie_coevo] phase 12/30  train infect 0.99  vs latest humans 1.00  progress 0.96  eps 0.05  loss 0.0005  17.5 min (total 212)  GA fit 0.33/0.71
+warning: couldn't place big_house
+[rosie_coevo] phase 13/30  train infect 0.99  vs latest humans 1.00  progress 0.94  eps 0.05  loss 0.0005  16.9 min (total 229)  GA fit 0.35/0.63
+warning: couldn't place big_house
+warning: couldn't place big_house
+[rosie_coevo] phase 14/30  train infect 0.99  vs latest humans 0.98  progress 0.93  eps 0.05  loss 0.0004  17.3 min (total 246)  GA fit 0.36/0.66
+warning: couldn't place house
+warning: couldn't place house
+warning: couldn't place big_house
+warning: couldn't place big_house
+warning: couldn't place house
+warning: couldn't place house
+[rosie_coevo] phase 15/30  train infect 0.98  vs latest humans 0.98  progress 0.88  eps 0.05  loss 0.0005  17.1 min (total 264)  GA fit 0.42/0.75
+warning: couldn't place big_house
+[rosie_coevo] phase 16/30  train infect 0.98  vs latest humans 1.00  progress 0.88  eps 0.05  loss 0.0004  17.2 min (total 281)  GA fit 0.33/0.64
+warning: couldn't place big_house
+warning: couldn't place big_house
+warning: couldn't place big_house
+warning: couldn't place house
+[rosie_coevo] phase 17/30  train infect 0.98  vs latest humans 1.00  progress 0.94  eps 0.05  loss 0.0004  17.1 min (total 298)  GA fit 0.37/0.59
+[rosie_coevo] phase 18/30  train infect 0.98  vs latest humans 0.98  progress 0.98  eps 0.05  loss 0.0004  17.1 min (total 315)  GA fit 0.36/0.72
+warning: couldn't place big_house
+[rosie_coevo] phase 19/30  train infect 0.97  vs latest humans 0.90  progress 0.95  eps 0.05  loss 0.0004  17.3 min (total 333)  GA fit 0.37/0.68
+warning: couldn't place big_house
+warning: couldn't place house
+warning: couldn't place big_house
+[rosie_coevo] phase 20/30  train infect 0.96  vs latest humans 1.00  progress 0.92  eps 0.05  loss 0.0004  17.1 min (total 350)  GA fit 0.38/0.66
+warning: couldn't place big_house
+warning: couldn't place house
+warning: couldn't place big_house
+[rosie_coevo] phase 21/30  train infect 0.97  vs latest humans 0.97  progress 0.93  eps 0.05  loss 0.0004  17.4 min (total 367)  GA fit 0.46/0.77
+[rosie_coevo] phase 22/30  train infect 0.96  vs latest humans 0.98  progress 0.94  eps 0.05  loss 0.0004  17.4 min (total 385)  GA fit 0.45/0.80
+warning: couldn't place house
+warning: couldn't place big_house
+[rosie_coevo] phase 23/30  train infect 0.93  vs latest humans 1.00  progress 0.97  eps 0.05  loss 0.0004  16.8 min (total 401)  GA fit 0.46/0.80
+warning: couldn't place big_house
+warning: couldn't place house
+[rosie_coevo] phase 24/30  train infect 0.93  vs latest humans 0.88  progress 0.94  eps 0.05  loss 0.0003  17.2 min (total 419)  GA fit 0.43/0.68
+warning: couldn't place big_house
+[rosie_coevo] phase 25/30  train infect 0.93  vs latest humans 0.75  progress 0.82  eps 0.05  loss 0.0003  17.3 min (total 436)  GA fit 0.50/0.85
+warning: couldn't place big_house
+warning: couldn't place big_house
+warning: couldn't place big_house
+warning: couldn't place big_house
+warning: couldn't place big_house
+[rosie_coevo] phase 26/30  train infect 0.90  vs latest humans 0.90  progress 0.91  eps 0.05  loss 0.0003  17.4 min (total 453)  GA fit 0.62/0.99
+warning: couldn't place big_house
+warning: couldn't place big_house
+warning: couldn't place house
+warning: couldn't place house
+warning: couldn't place house
+warning: couldn't place house
+[rosie_coevo] phase 27/30  train infect 0.90  vs latest humans 0.90  progress 0.79  eps 0.05  loss 0.0003  17.4 min (total 471)  GA fit 0.60/0.98
+warning: couldn't place house
+[rosie_coevo] phase 28/30  train infect 0.84  vs latest humans 0.58  progress 0.67  eps 0.05  loss 0.0003  17.6 min (total 489)  GA fit 0.70/1.00
+warning: couldn't place big_house
+warning: couldn't place house
+[rosie_coevo] phase 29/30  train infect 0.88  vs latest humans 0.90  progress 0.79  eps 0.05  loss 0.0003  17.5 min (total 506)  GA fit 0.57/0.98
+[rosie_coevo] phase 30/30  train infect 0.82  vs latest humans 0.53  progress 0.79  eps 0.05  loss 0.0003  17.4 min (total 524)  GA fit 0.75/1.00
+finished Sat 05 Dec 2026 11:02:45 PM CST

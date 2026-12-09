@@ -1,0 +1,8 @@
+# Tiny run to check the pipeline end to end (a minute or two on a laptop).
+base: coevo.yaml
+name: smoke
+env:
+  sim: {max_steps: 200}
+dqn: {buffer_size: 2000, learning_starts: 100, eps_decay: 500, batch_size: 8, width: 16}
+ga: {pop_size: 20, episodes_per_eval: 1}
+schedule: {phases: 2, zombie_decisions: 200, ga_generations: 1, hof_episodes: 1, progress_episodes: 1}

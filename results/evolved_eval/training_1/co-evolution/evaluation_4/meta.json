@@ -1,0 +1,24 @@
+{
+  "training_seed": 1,
+  "model": "co-evolution",
+  "evaluation_seed": 4,
+  "checkpoint": "runs/rosie_coevo_s1/zombies_final.pt",
+  "checkpoint_sha256": "cbc6341dd60807bb",
+  "populations": {
+    "ga_t0": "runs/rosie_coevo_s0/humans_final.npy",
+    "ga_t1": "runs/rosie_coevo_s1/humans_final.npy",
+    "ga_t2": "runs/rosie_coevo_s2/humans_final.npy"
+  },
+  "population_sha256": {
+    "ga_t0": "c9230f756a54eea6",
+    "ga_t1": "9d687065db6d9342",
+    "ga_t2": "ef2917a8082a32f5"
+  },
+  "episodes_per_population": 30,
+  "eps": 0.05,
+  "map_seed_base": 3200400000,
+  "git_commit": "d2411e6",
+  "host": "dh-dgx1-1",
+  "workers": 8,
+  "finished": "2026-12-07 13:19:00"
+}

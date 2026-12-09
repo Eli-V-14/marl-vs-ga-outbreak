@@ -20,12 +20,21 @@ class EpisodeRecorder:
         self.pos = [world.pos.astype(np.float32)]
         self.is_zombie = [world.is_zombie.copy()]
         self.infections = []                  # rows of (t, zombie_id, human_id)
+        self.shouts = []                      # rows of (t, human_id, radius)
+        self.hive_visible = []                # (H, W) bool per frame, only if the env provides it
 
     def record(self, info):
         w = self.world
         self.pos.append(w.pos.astype(np.float32))
         self.is_zombie.append(w.is_zombie.copy())
         self.infections += [(w.t, z, h) for z, h in info["infections"]]
+        shouts = info.get("shouts")
+        if shouts is not None:
+            self.shouts += [(w.t, i, r) for i, r in zip(shouts["ids"], shouts["radius"])]
+        if info.get("hive_visible") is not None:
+            if not self.hive_visible:                 # frame 0 has no hive view yet
+                self.hive_visible.append(np.zeros_like(info["hive_visible"], dtype=bool))
+            self.hive_visible.append(info["hive_visible"].copy())
 
     def save(self, path):
         path = Path(path)
@@ -41,6 +50,9 @@ class EpisodeRecorder:
             is_zombie=np.stack(self.is_zombie),           # (T+1, N)
             turned_at=w.turned_at,                        # (N,)
             infections=np.array(self.infections, dtype=np.int32).reshape(-1, 3),
+            shouts=np.array(self.shouts, dtype=np.float32).reshape(-1, 3),
+            hive_visible=(np.packbits(np.stack(self.hive_visible), axis=-1) if self.hive_visible
+                          else np.zeros((0, 0, 0), np.uint8)),
         )
         return path
 
@@ -53,6 +65,8 @@ class Frame:
         self.t = t
         self.pos = ep.pos[t]
         self.is_zombie = ep.is_zombie[t]
+        self.shouts = ep.shouts[ep.shouts[:, 0] == t] if len(ep.shouts) else ep.shouts
+        self.hive_visible = ep.hive_visible[t] if ep.hive_visible is not None else None
 
     @property
     def n_humans_left(self):
@@ -70,6 +84,10 @@ class Episode:
             self.is_zombie = d["is_zombie"]
             self.turned_at = d["turned_at"]
             self.infections = d["infections"]
+            self.shouts = d["shouts"] if "shouts" in d else np.zeros((0, 3), np.float32)
+            hv = d["hive_visible"] if "hive_visible" in d else None
+            self.hive_visible = (np.unpackbits(hv, axis=-1, count=self.grid.shape[1]).astype(bool)
+                                 if hv is not None and hv.size else None)
 
     def __len__(self):
         return len(self.pos)                  # number of frames = steps + 1

@@ -1,0 +1,5 @@
+# Baseline: identical hive/DQN/reward/schedule as coevo.yaml (same training budget),
+# but trained only against scripted humans that flee in a straight line.
+base: coevo.yaml
+name: baseline
+mode: baseline

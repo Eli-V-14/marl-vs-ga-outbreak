@@ -1,0 +1,67 @@
+name: rosie_coevo
+mode: coevo
+seed: 0
+device: null
+env:
+  action_repeat: 4
+  zombie_vision: 8.0
+  zombie_hearing: 1.0
+  hive_memory_decay: 0.95
+  noise_decay: 0.8
+  full_observability: false
+  hive_memory: true
+  zombies_hear_shouts: true
+  human_comm: true
+  alpha: 0.5
+  beta: 0.25
+  assist_radius: 3.0
+  shaping_coef: 0.5
+  gamma: 0.99
+  sim:
+    map_w: 60
+    map_h: 40
+    n_buildings: 8
+    n_humans: 20
+    zombie_ratio: 1.6
+    human_speed: 0.25
+    zombie_speed: 0.2
+    max_steps: 1000
+dqn:
+  lr: 0.00025
+  gamma: 0.99
+  batch_size: 64
+  buffer_size: 50000
+  learning_starts: 2000
+  train_freq: 1
+  width: 48
+  target_update: 2000
+  eps_start: 1.0
+  eps_end: 0.05
+  eps_decay: 10000
+  explore_repeat: 4
+  guide_prob: 0.5
+  phase_eps: 0.3
+  buffer_keep: 0.25
+ga:
+  pop_size: 40
+  elite: 2
+  tournament: 3
+  mutation_rate: 0.2
+  mutation_sigma: 0.1
+  episodes_per_eval: 3
+schedule:
+  phases: 30
+  zombie_decisions: 25000
+  ga_generations: 5
+  eval_eps: 0.05
+  hof_episodes: 3
+  hof_window: 8
+  progress_opponents:
+  - flee_straight
+  - huddlers
+  - loners
+  - town_criers
+  - wanderers
+  progress_episodes: 3
+  figures: true
+  reel: true

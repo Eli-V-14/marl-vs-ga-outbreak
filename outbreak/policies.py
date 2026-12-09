@@ -2,6 +2,8 @@
 rows for agents the policy doesn't control are zero. Combine them with scripted_actions()."""
 import numpy as np
 
+from outbreak.vision import pairwise_visible
+
 
 def _nearest(src, dst):
     """For each point in src, the vector to and distance of the nearest point in dst."""
@@ -28,14 +30,19 @@ def greedy_zombies(world):
 
 
 def flee_humans(world, vision=10.0):
-    """Baseline humans: run in a straight line directly away from the nearest zombie
-    if one is within `vision` tiles, otherwise stand still."""
+    """Baseline humans: run in a straight line directly away from the nearest zombie they can
+    SEE (within `vision` tiles and with line of sight, so walls block it), otherwise stand still."""
     dirs = np.zeros_like(world.pos)
-    h = ~world.is_zombie
-    if h.any() and world.is_zombie.any():
-        vec, dist = _nearest(world.pos[h], world.pos[world.is_zombie])
-        away = -_unit(vec)
-        away[dist > vision] = 0.0
+    h = np.flatnonzero(~world.is_zombie)
+    z = np.flatnonzero(world.is_zombie)
+    if len(h) and len(z):
+        sees = pairwise_visible(world.walkable, world.pos[h], world.pos[z], vision)   # (H, Z)
+        diff = world.pos[z][None, :, :] - world.pos[h][:, None, :]                   # human -> zombie
+        dist = np.where(sees, np.linalg.norm(diff, axis=2), np.inf)                   # unseen = ignored
+        j = dist.argmin(axis=1)
+        rows = np.arange(len(h))
+        away = -_unit(diff[rows, j])
+        away[~np.isfinite(dist[rows, j])] = 0.0                                       # sees no zombie
         dirs[h] = away
     return dirs
 

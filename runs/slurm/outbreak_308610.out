@@ -1,0 +1,7 @@
+host dh-dgx1-3  job 308610  config configs/rosie_baseline.yaml  seed 1  started Sun 06 Dec 2026 08:59:20 PM CST
+name, memory.total [MiB]
+Tesla V100-SXM2-32GB, 32768 MiB
+python ok, torch 2.14.1+cu126 cuda True
+GPU allocation ok 16777216.0
+training rosie_baseline (baseline) -> runs/rosie_baseline_s1
+slurmstepd: error: *** JOB 308610 ON dh-dgx1-3 CANCELLED AT 2026-12-06T20:59:52 ***

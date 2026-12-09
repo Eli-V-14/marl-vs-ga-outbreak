@@ -1,0 +1,64 @@
+{
+  "training_seed": 0,
+  "model": "base",
+  "evaluation_seed": 4,
+  "checkpoint": "runs/rosie_baseline_s0/zombies_final.pt",
+  "checkpoint_sha256": "be4214bb41bff458",
+  "checkpoint_decisions": 750000,
+  "run_config": "runs/rosie_baseline_s0/config.yaml",
+  "episodes_per_opponent": 30,
+  "opponents": [
+    "flee_straight",
+    "huddlers",
+    "loners",
+    "town_criers",
+    "silent_watch",
+    "wanderers",
+    "random_walk"
+  ],
+  "trained_against": [
+    "flee_straight"
+  ],
+  "eps": 0.05,
+  "map_seeds": [
+    3000400000,
+    3000400029
+  ],
+  "env": {
+    "sim": {
+      "map_w": 60,
+      "map_h": 40,
+      "n_buildings": 8,
+      "building_margin": 2,
+      "n_humans": 20,
+      "n_zombies": 32,
+      "zombie_ratio": 1.6,
+      "zombie_spawn_min_dist": 8.0,
+      "human_speed": 0.25,
+      "zombie_speed": 0.2,
+      "infect_radius": 0.75,
+      "max_steps": 1000
+    },
+    "action_repeat": 4,
+    "zombie_vision": 8.0,
+    "zombie_hearing": 1.0,
+    "hive_memory_decay": 0.95,
+    "noise_decay": 0.8,
+    "full_observability": false,
+    "hive_memory": true,
+    "zombies_hear_shouts": true,
+    "human_comm": true,
+    "alpha": 0.5,
+    "beta": 0.25,
+    "assist_radius": 3.0,
+    "shaping_coef": 0.5,
+    "shaping_cap": 20.0,
+    "gamma": 0.99,
+    "flank_radius": 3.0
+  },
+  "git_commit": "9631fd5",
+  "host": "dh-dgx1-1",
+  "device": "cpu",
+  "seconds": 1126.1,
+  "finished": "2026-12-06 17:53:37"
+}

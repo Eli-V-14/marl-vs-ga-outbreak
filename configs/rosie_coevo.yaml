@@ -1,0 +1,40 @@
+# Long co-evolution run for ROSIE (DGX node: 1 x V100, up to 8 CPU cores).
+# Everything not listed here comes from coevo.yaml.
+#
+# Time budget (measured on a laptop, scaled for the DGX CPUs): the simulation runs on the CPU at
+# ~20-25 ms per hive decision with the 32-zombie horde, the network runs on the V100 (a few ms).
+#   training   30 phases x 25k decisions = 750k decisions   ~ 8-10 h
+#   GA         30 x 5 generations x 6 episodes               ~ 2 h
+#   hall of fame (window 8) + progress checks + reels        ~ 3 h
+# => roughly 13-15 h, inside the 24 h job limit. Every phase is saved, so a cut-off job still
+#    leaves usable models (zombies_latest.pt / humans_latest.npy) and complete stats up to then.
+base: coevo.yaml
+name: rosie_coevo
+mode: coevo
+
+dqn:
+  batch_size: 64            # the V100 makes bigger batches nearly free
+  buffer_size: 50000        # decisions kept (~1 GB as uint8); a phase is 25k, 25% kept across phases
+  learning_starts: 2000
+  train_freq: 1             # one gradient step per decision (GPU), 750k updates in total
+  target_update: 2000
+  width: 48                 # wider Q-network
+  eps_decay: 10000          # per phase: eps reaches eps_end within the first 40% of each phase
+  explore_repeat: 4
+  guide_prob: 0.5
+
+ga:
+  pop_size: 40
+  episodes_per_eval: 3
+
+schedule:
+  phases: 30
+  zombie_decisions: 25000   # N
+  ga_generations: 5         # M  (150 generations total)
+  eval_eps: 0.05
+  hof_episodes: 3
+  hof_window: 8             # phase 0 + the 8 newest populations; full matrix later: scripts.crossplay
+  progress_opponents: [flee_straight, huddlers, loners, town_criers, wanderers]
+  progress_episodes: 3
+  figures: true
+  reel: true

@@ -16,6 +16,7 @@ class Config:
     # agents
     n_humans: int = 20
     n_zombies: int = 3
+    zombie_ratio: float = 0.0       # if > 0, overrides n_zombies: round(zombie_ratio * n_humans)
     zombie_spawn_min_dist: float = 8.0
     # used in 1c / 1d
     human_speed: float = 0.25
@@ -24,6 +25,8 @@ class Config:
     max_steps: int = 1000
 
     def __post_init__(self):
+        if self.zombie_ratio > 0:
+            self.n_zombies = max(1, int(round(self.zombie_ratio * self.n_humans)))
         assert self.human_speed < 1 and self.zombie_speed < 1, "speeds must be < 1 tile/step"
         assert self.infect_radius < 1, "infect_radius must be < 1 so infection can't pass through walls"
 
@@ -67,6 +70,9 @@ class World:
         centers = np.stack([xs + 0.5, ys + 0.5], axis=1)
         if avoid is not None and len(avoid) and min_dist > 0:
             d = np.linalg.norm(centers[:, None, :] - avoid[None, :, :], axis=2).min(axis=1)
+            # big hordes on a crowded map: relax the distance rather than crash a long run
+            while min_dist > 0.5 and (d >= min_dist).sum() < k:
+                min_dist /= 2
             centers = centers[d >= min_dist]
         if len(centers) < k:
             raise RuntimeError(f"only {len(centers)} free spawn tiles for {k} agents")
